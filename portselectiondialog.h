@@ -24,6 +24,7 @@ public:
 private slots:
     void onRefreshButtonPressed();
     void onCurrentIdxChanged(int idx);
+    void updateOkButtonState();
 
 private:
     static constexpr int BAUD_MAX_VALUE = 100 * 1000 * 1000;

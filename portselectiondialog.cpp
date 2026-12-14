@@ -7,6 +7,8 @@
 #include <QSerialPortInfo>
 #include <QSettings>
 #include <QTimer>
+#include <format>
+#include <stdexcept>
 
 PortSelectionDialog::PortSelectionDialog(QWidget* parent)
     : QDialog(parent)
@@ -24,6 +26,7 @@ PortSelectionDialog::PortSelectionDialog(QWidget* parent)
 
     connect(ui->portsComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &PortSelectionDialog::onCurrentIdxChanged);
     connect(ui->refreshButton, &QPushButton::pressed, this, &PortSelectionDialog::onRefreshButtonPressed);
+    connect(ui->baudRateLineEdit, &QLineEdit::textChanged, this, &PortSelectionDialog::updateOkButtonState);
 
     // set focus so that enter works
     ui->portsComboBox->setFocus();
@@ -39,7 +42,12 @@ PortSelectionDialog::~PortSelectionDialog()
 
 std::pair<QString, int> PortSelectionDialog::getSelectedPortInfo() const
 {
-    const auto& port = availablePorts.at(ui->portsComboBox->currentIndex());
+    const auto curIdx = ui->portsComboBox->currentIndex();
+    if (curIdx < 0 || curIdx >= availablePorts.size()) {
+        throw std::runtime_error(std::format("Out of bounds {} {}", curIdx, availablePorts.size()));
+    }
+
+    const auto& port = availablePorts.at(curIdx);
     return { port.systemLocation(), getSelectedBaud() };
 }
 
@@ -47,6 +55,7 @@ void PortSelectionDialog::onRefreshButtonPressed()
 {
     ui->portsComboBox->clear();
     availablePorts = QSerialPortInfo::availablePorts();
+    updateOkButtonState();
 
     int idx = 0;
     int highlightIndex = -1;
@@ -109,6 +118,10 @@ void PortSelectionDialog::onCurrentIdxChanged(int idx)
         return;
     }
 
+    if (idx >= availablePorts.size()) {
+        qWarning() << "Out of bounds" << idx << availablePorts.size();
+        return;
+    }
     const auto& port = availablePorts.at(idx);
 
     ui->descriptionLabel->setText(port.description());
@@ -121,10 +134,15 @@ int PortSelectionDialog::getSelectedBaud() const
 {
     bool ok {};
     const auto baudInt = ui->baudRateLineEdit->text().toInt(&ok);
-    // A validator has been set, int conversion should not fail
     if (!ok) {
-        // We can't throw exception here. Terminate application instead
-        qFatal("Baud error");
+        throw std::runtime_error("Invalid baud rate");
     }
+
     return baudInt;
+}
+
+void PortSelectionDialog::updateOkButtonState()
+{
+    const auto portsEmpty = availablePorts.isEmpty();
+    ui->buttonBox->button(QDialogButtonBox::StandardButton::Ok)->setEnabled(!portsEmpty && ui->baudRateLineEdit->hasAcceptableInput());
 }
