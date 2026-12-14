@@ -561,11 +561,11 @@ void MainWindow::handleRetryConnection()
                                          manufacturer, description, serialNumber);
 
                 QMessageBox::critical(this, QStringLiteral("Serial port info mismatch"), msg);
+            } else {
+                auto* msg = new KTextEditor::Message(QStringLiteral("Reconnected to port"), KTextEditor::Message::Positive);
+                msg->setAutoHide(2000);
+                doc->postMessage(msg);
             }
-
-            auto* msg = new KTextEditor::Message(QStringLiteral("Reconnected to port"), KTextEditor::Message::Positive);
-            msg->setAutoHide(2000);
-            doc->postMessage(msg);
             stopAutoRetryTimer();
         } else {
             if (autoRetryCounter % 10 == 0) {
