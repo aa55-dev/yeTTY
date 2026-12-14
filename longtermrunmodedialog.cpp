@@ -127,6 +127,10 @@ std::pair<bool, QString> LongTermRunModeDialog::isDirectoryWritable(const QStrin
 
 void LongTermRunModeDialog::accept()
 {
+    if (!isEnabled()) {
+        QDialog::accept();
+        return;
+    }
     const auto [result, errStr] = isDirectoryWritable(directory.path());
     if (result) {
         QDialog::accept();
