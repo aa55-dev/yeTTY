@@ -694,8 +694,9 @@ void MainWindow::handleAutoBaudRateDetection()
 void MainWindow::handleBgColorChangeAction()
 {
     auto dlg = std::make_unique<BackgroundColorChange>(bgColorChangeStr, this);
-    dlg->exec();
-    bgColorChangeStr = dlg->getString();
+    if (dlg->exec() == QDialog::Accepted) {
+        bgColorChangeStr = dlg->getString();
+    }
 }
 
 void MainWindow::start()
