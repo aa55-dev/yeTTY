@@ -86,7 +86,6 @@ private slots:
     void handleStartStopButton();
     void handleRetryConnection();
     void handleLongTermRunModeAction();
-    void handleLongTermRunModeDialogDone(int result);
     void handleLongTermRunModeTimer();
     void handleFileWatchEvent(const QString& path);
     void handleStatusBarTimer();
@@ -144,10 +143,9 @@ private:
     QByteArray triggerSearchLine;
 
     // Long term run mode
-    std::unique_ptr<LongTermRunModeDialog> longTermRunModeDialog;
     bool longTermRunModeEnabled {};
     bool longTermRunModeErrMsgActive {};
-    qsizetype longTermRunModeMaxMemory {};
+    int longTermRunModeMaxMemory {};
     int longTermRunModeMaxTime {};
     QString longTermRunModePath;
     qint64 longTermRunModeStartTime {};

@@ -13,7 +13,11 @@ class LongTermRunModeDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit LongTermRunModeDialog(QWidget* parent = nullptr);
+    explicit LongTermRunModeDialog(const bool enabledInit,
+                                   const int timeInMinutesInit,
+                                   const int memoryInMiBInit,
+                                   const QString &directoryPathInit,
+                                   QWidget* parent = nullptr);
     LongTermRunModeDialog(const LongTermRunModeDialog&) = delete;
     LongTermRunModeDialog(LongTermRunModeDialog&&) = delete;
     LongTermRunModeDialog& operator=(const LongTermRunModeDialog&) = delete;

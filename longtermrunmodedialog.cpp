@@ -15,20 +15,26 @@
 #include <QUuid>
 #include <QWidget>
 
-LongTermRunModeDialog::LongTermRunModeDialog(QWidget* parent)
+LongTermRunModeDialog::LongTermRunModeDialog(const bool enabledInit,
+    const int timeInMinutesInit,
+    const int memoryInMiBInit,
+    const QString& directoryPathInit,
+    QWidget* parent)
     : QDialog(parent)
     , ui(new Ui::LongTermRunModeDialog)
+    , timeInMinutes(timeInMinutesInit > 0 ? timeInMinutesInit : 15)
+    , memoryInMiB(memoryInMiBInit > 0 ? memoryInMiBInit : 8)
 {
     ui->setupUi(this);
 
     const auto dirs = QStandardPaths::standardLocations(QStandardPaths::DocumentsLocation);
-
     if (dirs.empty()) {
         qFatal("Failed to get dir location");
     }
-    directory = dirs.at(0);
-    const auto directoryStr = directory.toString();
+    directory = QUrl::fromLocalFile(directoryPathInit.isEmpty() ? dirs.at(0) : directoryPathInit);
+    const auto directoryStr = directory.toLocalFile();
 
+    ui->groupBox->setChecked(enabledInit);
     ui->timeLineEdit->setText(QString::number(timeInMinutes));
     ui->memoryLineEdit->setText(QString::number(memoryInMiB));
 
@@ -43,6 +49,7 @@ LongTermRunModeDialog::LongTermRunModeDialog(QWidget* parent)
     const QFontMetrics fontMetrics(ui->directoryLineEdit->font());
     ui->directoryLineEdit->setMinimumWidth(fontMetrics.boundingRect(directoryStr + QStringLiteral("     ")).width());
 
+    connect(ui->groupBox, &QGroupBox::toggled, this, &LongTermRunModeDialog::onInputChanged);
     connect(ui->timeLineEdit, &QLineEdit::textChanged, this, &LongTermRunModeDialog::onInputChanged);
     connect(ui->memoryLineEdit, &QLineEdit::textChanged, this, &LongTermRunModeDialog::onInputChanged);
     connect(ui->directoryLineEdit, &QLineEdit::textChanged, this, &LongTermRunModeDialog::onInputChanged);
@@ -76,12 +83,17 @@ bool LongTermRunModeDialog::isEnabled() const
 
 void LongTermRunModeDialog::onInputChanged()
 {
+    if (!ui->groupBox->isChecked()) {
+        ui->buttonBox->button(QDialogButtonBox::StandardButton::Ok)->setEnabled(true);
+        return;
+    }
+
     bool timeOk {};
     bool memoryOk {};
 
     timeInMinutes = ui->timeLineEdit->text().toInt(&timeOk);
     memoryInMiB = ui->memoryLineEdit->text().toInt(&memoryOk);
-    directory = ui->directoryLineEdit->text();
+    directory = QUrl::fromLocalFile(ui->directoryLineEdit->text());
 
     if (!timeOk || !memoryOk || ui->directoryLineEdit->text().isEmpty()) {
         ui->buttonBox->button(QDialogButtonBox::StandardButton::Ok)->setEnabled(false);
@@ -98,9 +110,9 @@ void LongTermRunModeDialog::onToolButton()
 {
     const auto tmp = QFileDialog::getExistingDirectory();
     if (!tmp.isEmpty()) {
-        directory = tmp;
+        directory = QUrl::fromLocalFile(tmp);
         qInfo() << "New directory to save files" << directory;
-        ui->directoryLineEdit->setText(directory.toString());
+        ui->directoryLineEdit->setText(directory.toLocalFile());
     }
 }
 
@@ -131,12 +143,12 @@ void LongTermRunModeDialog::accept()
         QDialog::accept();
         return;
     }
-    const auto [result, errStr] = isDirectoryWritable(directory.path());
+    const auto [result, errStr] = isDirectoryWritable(directory.toLocalFile());
     if (result) {
         QDialog::accept();
     } else {
         QMessageBox::warning(this, QStringLiteral("Write error"),
-            QStringLiteral("Failed to write to %1: %2").arg(directory.path(), errStr), QMessageBox::Ok);
+            QStringLiteral("Failed to write to %1: %2").arg(directory.toLocalFile(), errStr), QMessageBox::Ok);
     }
 }
 

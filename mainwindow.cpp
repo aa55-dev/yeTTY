@@ -580,34 +580,6 @@ void MainWindow::handleRetryConnection()
     }
 }
 
-void MainWindow::handleLongTermRunModeDialogDone(int result)
-{
-    if (result == QDialog::Accepted) {
-        longTermRunModeEnabled = longTermRunModeDialog->isEnabled();
-
-        if (longTermRunModeEnabled) {
-            longTermRunModeTimer->start(5000);
-            longTermRunModeMaxTime = longTermRunModeDialog->getMinutes();
-            longTermRunModeMaxMemory = longTermRunModeDialog->getMemory();
-            longTermRunModeStartTime = elapsedTimer.elapsed();
-            longTermRunModePath = longTermRunModeDialog->getDirectory().path();
-
-            Q_ASSERT(!longTermRunModePath.isEmpty());
-            qInfo() << "Long term run mode enabled:" << longTermRunModeMaxMemory << longTermRunModeMaxTime << longTermRunModePath;
-            ui->LTRTextLabel->setText(QStringLiteral("Long term run mode active (location: %1)")
-                    .arg(longTermRunModePath));
-        } else {
-            qInfo() << "Long term run mode disabled";
-            fileCounter = 0;
-            errCtr = 0;
-            longTermRunModeTimer->stop();
-        }
-
-        ui->LTRIconLabel->setVisible(longTermRunModeEnabled);
-        ui->LTRTextLabel->setVisible(longTermRunModeEnabled);
-    }
-}
-
 void MainWindow::handleLongTermRunModeTimer()
 {
     Q_ASSERT(elapsedTimer.elapsed() > longTermRunModeStartTime);
@@ -736,11 +708,37 @@ void MainWindow::stop()
 
 void MainWindow::handleLongTermRunModeAction()
 {
-    if (!longTermRunModeDialog) {
-        longTermRunModeDialog = std::make_unique<LongTermRunModeDialog>(this);
-        connect(longTermRunModeDialog.get(), &QDialog::finished, this, &MainWindow::handleLongTermRunModeDialogDone);
+    auto dlg = LongTermRunModeDialog(longTermRunModeEnabled,
+        longTermRunModeMaxTime,
+        longTermRunModeMaxMemory,
+        longTermRunModePath,
+        this);
+    if (dlg.exec() != QDialog::Accepted) {
+        return;
     }
-    longTermRunModeDialog->open();
+
+    longTermRunModeEnabled = dlg.isEnabled();
+
+    if (longTermRunModeEnabled) {
+        longTermRunModeTimer->start(5000);
+        longTermRunModeMaxTime = dlg.getMinutes();
+        longTermRunModeMaxMemory = dlg.getMemory();
+        longTermRunModeStartTime = elapsedTimer.elapsed();
+        longTermRunModePath = dlg.getDirectory().toLocalFile();
+
+        Q_ASSERT(!longTermRunModePath.isEmpty());
+        qInfo() << "Long term run mode enabled:" << longTermRunModeMaxMemory << longTermRunModeMaxTime << longTermRunModePath;
+        ui->LTRTextLabel->setText(QStringLiteral("Long term run mode active (location: %1)")
+                .arg(longTermRunModePath));
+    } else {
+        qInfo() << "Long term run mode disabled";
+        fileCounter = 0;
+        errCtr = 0;
+        longTermRunModeTimer->stop();
+    }
+
+    ui->LTRIconLabel->setVisible(longTermRunModeEnabled);
+    ui->LTRTextLabel->setVisible(longTermRunModeEnabled);
 }
 
 void MainWindow::handleSocketNotifierActivated(QSocketDescriptor socket, QSocketNotifier::Type)
