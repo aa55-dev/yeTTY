@@ -815,10 +815,11 @@ void MainWindow::connectToSerialDevice(const QString& port, const int baud, cons
     }
     serialPort->clearError();
 
+    manufacturer = tmpManufacturer;
+    description = tmpDescription;
+    serialNumber = tmpSerialNumber;
+
     if (serialPort->open(QIODevice::ReadOnly)) {
-        manufacturer = tmpManufacturer;
-        description = tmpDescription;
-        serialNumber = tmpSerialNumber;
         ui->startStopButton->setEnabled(true);
         setProgramState(ProgramState::Started);
         return;
