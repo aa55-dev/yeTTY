@@ -108,7 +108,7 @@ MainWindow::MainWindow(const std::optional<std::tuple<SourceType, QString, int>>
         connectToStdin();
     } else {
         Q_ASSERT(srcType == SourceType::Serial);
-        connectToSerialDevice(portLocation, baud);
+        connectToSerialDevice(portLocation, baud, false);
     }
 
     connect(ui->actionSettings, &QAction::triggered, this, &MainWindow::handleSettingsAction);
@@ -479,7 +479,7 @@ void MainWindow::handleConnectAction()
         const auto [location, baud] = getPortFromUser();
         handleClearAction();
         srcType = SourceType::Serial;
-        connectToSerialDevice(location, baud);
+        connectToSerialDevice(location, baud, false);
     } catch (std::runtime_error& e) {
         QMessageBox::critical(this, QStringLiteral("Error"), e.what());
     }
@@ -555,7 +555,7 @@ void MainWindow::handleRetryConnection()
         const auto prevManufacturer = manufacturer;
         const auto prevDescription = description;
 
-        connectToSerialDevice(serialPort->portName(), serialPort->baudRate(), false);
+        connectToSerialDevice(serialPort->portName(), serialPort->baudRate(), true);
 
         if (serialPort->isOpen()) {
             // This can happen if the user plugged in a new serial device.
@@ -682,7 +682,7 @@ void MainWindow::start()
 {
     switch (srcType) {
     case SourceType::Serial:
-        connectToSerialDevice(serialPort->portName(), serialPort->baudRate());
+        connectToSerialDevice(serialPort->portName(), serialPort->baudRate(), false);
         break;
     case SourceType::Stdin:
         connectToStdin();
@@ -791,7 +791,7 @@ void MainWindow::connectToStdin()
     ui->portInfoLabel->setText(QStringLiteral("stdin"));
 }
 
-void MainWindow::connectToSerialDevice(const QString& port, const int baud, const bool showMsgOnOpenErr)
+void MainWindow::connectToSerialDevice(const QString& port, const int baud, const bool isAutoRetry)
 {
     Q_ASSERT(srcType == SourceType::Serial);
     serialPort->setPortName(port);
@@ -829,16 +829,16 @@ void MainWindow::connectToSerialDevice(const QString& port, const int baud, cons
         handlePortAccessError(port);
     } else if (errno == EBUSY) {
         // Handle port already in use by another process
-        if (showMsgOnOpenErr) {
+        if (!isAutoRetry) {
             const auto result = handlePortBusy(port);
             if (result) {
                 QTimer::singleShot(0, Qt::PreciseTimer, this,
-                    [this, port, baud, showMsgOnOpenErr]() { connectToSerialDevice(port, baud, showMsgOnOpenErr); });
+                    [this, port, baud, isAutoRetry]() { connectToSerialDevice(port, baud, isAutoRetry); });
             }
         }
     } else {
         // Handle unknown error
-        if (showMsgOnOpenErr) {
+        if (!isAutoRetry) {
             static constexpr const char* ERR_MSG = "Failed to open serial port";
             QMessageBox::warning(this, ERR_MSG, ERR_MSG % QStringLiteral(" %1: ").arg(port) % QString::fromStdString(getErrorStr()));
         }

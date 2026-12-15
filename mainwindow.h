@@ -110,7 +110,7 @@ private:
     [[nodiscard]] static std::pair<QString, int> getPortFromUser();
 
     void connectToStdin();
-    void connectToSerialDevice(const QString& port, const int baud, const bool showMsgOnOpenErr = true);
+    void connectToSerialDevice(const QString& port, const int baud, const bool isAutoRetry);
 
     // Qt is unable to detect disconnection, we need to use inotify to monitor the serial port file path.
     QFileSystemWatcher* fsWatcher;
