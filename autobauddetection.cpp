@@ -131,6 +131,7 @@ void AutoBaudDetection::handleTimeout()
     if (!serial.isReadable()) {
         qInfo() << "No data read on baud: " << baudList.at(nextBaudIdx - 1);
         tryNextBaud();
+        return;
     }
 
     const auto bytesRead = serial.readAll();
