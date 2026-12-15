@@ -749,16 +749,29 @@ void MainWindow::handleSocketNotifierActivated(QSocketDescriptor socket, QSocket
         return;
     }
 
-    if (std::string line; std::getline(std::cin, line)) {
-        handleNewData((line + "\n").c_str());
-    } else {
-        // Handle EOF in input
-        std::cin.clear();
-        if (freopen("/dev/tty", "r", stdin) == nullptr) { // NOLINT(cppcoreguidelines-owning-memory)
-            qCritical() << "Failed to reopen stdin" << errno;
-        }
-        qInfo() << std::cin.good() << std::cin.eof();
+    std::array<char, 1024> buffer {};
+    const auto count = ::read(socket, buffer.data(), buffer.size());
+
+    if (count > 0) {
+        handleNewData(QByteArray(buffer.data(), count));
+        return;
     }
+    if (count == 0) {
+        qInfo() << "stdin closed";
+        stop();
+        ui->startStopButton->setEnabled(false);
+        const auto msg = QStringLiteral("stdin has closed");
+        doc->postMessage(new KTextEditor::Message(msg, KTextEditor::Message::Error));
+        statusBarText->setText(msg);
+        return;
+    }
+
+    if (errno == EINTR) {
+        return;
+    }
+
+    qWarning() << "Error: " << count << getErrorStr();
+    sockNotifier->setEnabled(false);
 }
 
 void MainWindow::connectToStdin()
@@ -1094,6 +1107,9 @@ QString MainWindow::getSerialPortPath() const
 void MainWindow::closeStdin()
 {
     Q_ASSERT(srcType == SourceType::Stdin);
+    if (!sockNotifier) {
+        return;
+    }
     sockNotifier->setEnabled(false);
     delete sockNotifier;
     sockNotifier = nullptr;
