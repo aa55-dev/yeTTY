@@ -241,6 +241,13 @@ MainWindow::~MainWindow()
 void MainWindow::control(const QString& port, const QString& action, QString& out)
 {
     qInfo() << "DBus" << port << action;
+
+    if (srcType != SourceType::Serial) {
+        out = QStringLiteral("Rejecting DBus requests while reading from stdin");
+        qWarning() << out;
+        return;
+    }
+
     if (port != serialPort->portName()) {
         out = QStringLiteral("invalid port, currently connected to %1").arg(serialPort->portName());
         qWarning() << out;
