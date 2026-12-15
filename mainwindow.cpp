@@ -22,6 +22,7 @@
 #include <array>
 #include <cerrno>
 #include <cstring>
+#include <fcntl.h>
 #include <grp.h>
 #include <iostream>
 #include <malloc.h>
@@ -893,7 +894,7 @@ void MainWindow::setInhibit(const bool enabled)
         }
 
         if (const auto result = ::close(inhibitFd); result) {
-            qWarning() << "failed to close systemd fd: " << getErrorStr().c_str();
+            qWarning() << "failed to close systemd fd: " << getErrorStr();
         };
 
         inhibitFd = 0;
@@ -923,21 +924,41 @@ void MainWindow::setInhibit(const bool enabled)
 
     if (result <= 0) {
         qWarning() << "Failed to make systemd bus call" << result;
+        sd_bus_error_free(&error);
+        sd_bus_unref(bus);
         return;
     }
 
     result = sd_bus_message_read_basic(reply, SD_BUS_TYPE_UNIX_FD, &newFd);
-    if (result <= 0 || !newFd) {
+    if (result <= 0 || newFd < 0) {
         qWarning() << "failed to read systemd response" << result << newFd;
+        sd_bus_message_unref(reply);
+        sd_bus_error_free(&error);
+        sd_bus_unref(bus);
         return;
     }
 
-    if (error.message || error.name) {
+    const auto copy = fcntl(newFd, F_DUPFD_CLOEXEC, 3);
+    if (copy < 0) {
+        qWarning() << "fd duplication failed: " << copy << getErrorStr();
+        sd_bus_message_unref(reply);
+        sd_bus_error_free(&error);
+        sd_bus_unref(bus);
+        return;
+    }
+
+    sd_bus_message_unref(reply);
+    sd_bus_unref(bus);
+
+    if (sd_bus_error_is_set(&error)) {
         qWarning() << "systemd Inhibit failed" << error.message << error.name;
+        ::close(copy);
+        sd_bus_error_free(&error);
         return;
     }
 
-    inhibitFd = newFd;
+    sd_bus_error_free(&error);
+    inhibitFd = copy;
 }
 #endif
 
