@@ -24,7 +24,6 @@
 #include <cstring>
 #include <fcntl.h>
 #include <grp.h>
-#include <iostream>
 #include <malloc.h>
 #include <pwd.h>
 #include <random>
@@ -849,9 +848,13 @@ std::tuple<QString, QString> MainWindow::findProcessUsingPort(const QString& por
 {
     static constexpr const char* PROC = "/proc/";
 
+    const auto prefix = QString::fromLatin1(DEV_PREFIX);
+    const auto searchName = portName.startsWith(prefix) ? portName : prefix + portName;
+
     const QDir procDir(PROC);
     const auto procList = procDir.entryList(QDir::Dirs | QDir::Filter::NoDotAndDotDot);
 
+    std::array<char, PATH_MAX> filePath {};
     for (const auto& pid : procList) {
         bool ok {};
         pid.toInt(&ok);
@@ -870,12 +873,13 @@ std::tuple<QString, QString> MainWindow::findProcessUsingPort(const QString& por
         for (const auto& fileDescriptor : fdList) {
             const QString fullPath = fdDirPath + fileDescriptor;
 
-            std::array<char, 64> filePath {};
             const auto result = readlink(fullPath.toLocal8Bit(), filePath.data(), filePath.size() - 1);
             if (result < 0 || result == filePath.size() - 1) {
                 continue;
             }
-            if (filePath.data() != portName) {
+
+            const auto currentName = QString::fromLocal8Bit(filePath.data(), static_cast<int>(result));
+            if (currentName != searchName) {
                 continue;
             }
 
