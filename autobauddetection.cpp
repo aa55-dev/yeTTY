@@ -78,9 +78,8 @@ void AutoBaudDetection::tryNextBaud()
         setResult(false, 0, errStr);
     } else {
         timer.start(3000);
+        nextBaudIdx++;
     }
-
-    nextBaudIdx++;
 }
 
 void AutoBaudDetection::setResult(const bool isSuccess, const int baud, const QString& errMsg)
