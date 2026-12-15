@@ -829,10 +829,12 @@ void MainWindow::connectToSerialDevice(const QString& port, const int baud, cons
         handlePortAccessError(port);
     } else if (errno == EBUSY) {
         // Handle port already in use by another process
-        const auto result = handlePortBusy(port);
-        if (result) {
-            QTimer::singleShot(0, Qt::PreciseTimer, this,
-                [this, port, baud, showMsgOnOpenErr]() { connectToSerialDevice(port, baud, showMsgOnOpenErr); });
+        if (showMsgOnOpenErr) {
+            const auto result = handlePortBusy(port);
+            if (result) {
+                QTimer::singleShot(0, Qt::PreciseTimer, this,
+                    [this, port, baud, showMsgOnOpenErr]() { connectToSerialDevice(port, baud, showMsgOnOpenErr); });
+            }
         }
     } else {
         // Handle unknown error
