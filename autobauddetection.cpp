@@ -65,7 +65,7 @@ void AutoBaudDetection::tryNextBaud()
     const auto portName = ui->portsComboBox->currentText();
     const auto baud = baudList.at(nextBaudIdx);
 
-    const auto msg = QStringLiteral("Checking baud rate %3").arg(baud);
+    const auto msg = QStringLiteral("Checking baud rate %1").arg(baud);
     ui->progressBar->setValue(static_cast<int>(nextBaudIdx + 1));
     qInfo() << msg;
     ui->statusTextLabel->setText(msg);
