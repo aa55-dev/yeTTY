@@ -10,6 +10,7 @@
 #include <QRegularExpression>
 #include <csignal>
 #include <cstdlib>
+#include <expected>
 
 static void printUsage()
 {
@@ -61,27 +62,34 @@ static void installSignalHandlers()
     return handleReply(reply);
 }
 
-[[nodiscard]] static QString getServiceName(QDBusConnection& connection, const QString& portName)
+[[nodiscard]] static std::expected<QString, QStringList> getServiceName(QDBusConnection& connection, const QString& portName)
 {
     const auto result = connection.interface()->registeredServiceNames();
 
     if (!result.isValid()) {
-        return {};
+        return std::unexpected { QStringList {} };
     }
 
     const QRegularExpression exp(DBUS_SERVICE_REGEX);
     const auto serviceNameList = result.value().filter(exp);
 
+    QStringList activePorts;
+
     for (const auto& serviceName : serviceNameList) {
         QDBusInterface dbusIface(serviceName, QStringLiteral("/"), DBUS_INTERFACE_NAME);
         const QDBusReply<QString> reply = dbusIface.call(QStringLiteral("portName"));
 
+        if (!reply.isValid()) {
+            continue;
+        }
         if (reply.value() == portName) {
             return serviceName;
         }
+
+        activePorts.append(reply.value());
     }
 
-    return {};
+    return std::unexpected { activePorts };
 }
 
 static int run(int argc, char* argv[], const QString& portName, QDBusInterface& dbusIface)
@@ -152,16 +160,21 @@ int main(int argc, char* argv[])
     }
 
     const auto serviceName = getServiceName(connection, portName);
-    if (serviceName.isEmpty()) {
-        qCritical() << "Failed to find yeTTY.";
+
+    if (!serviceName) {
+        qCritical("Failed to find yeTTY on %s", qUtf8Printable(portName));
+        const auto list = serviceName.error();
+        if (!list.empty()) {
+            qCritical("yeTTY is running on: %s", qUtf8Printable(list.join(", ")));
+        }
         return -1;
     }
 
-    QDBusInterface dbusIface(serviceName, QStringLiteral("/"), DBUS_INTERFACE_NAME);
+    QDBusInterface dbusIface(serviceName.value(), QStringLiteral("/"), DBUS_INTERFACE_NAME);
     if (!dbusIface.isValid()) {
         const auto err = connection.lastError();
-        qCritical() << (QStringLiteral("connection error: %1")
-                .arg(err.type() == QDBusError::ServiceUnknown ? QStringLiteral("Is yeTTY running?") : err.message()));
+        const auto errMsg = err.type() == QDBusError::ServiceUnknown ? QStringLiteral("Is yeTTY running?") : err.message();
+        qCritical("connection error: %s", qUtf8Printable(errMsg));
 
         return -1;
     }
