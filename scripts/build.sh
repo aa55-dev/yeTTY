@@ -2,7 +2,8 @@ set -euo pipefail
 
 for type in Debug Release
 do
-    rm -rf "build/"
-    cmake -S . -B "build/" -DCMAKE_BUILD_TYPE="$type"
-    cmake --build  "build/" --parallel "$(nproc)"
+    DIR="build/$type"
+    rm -rf "$DIR"
+    cmake -S . -B "$DIR" -DCMAKE_BUILD_TYPE="$type"
+    cmake --build  "$DIR" --parallel "$(nproc)"
 done
