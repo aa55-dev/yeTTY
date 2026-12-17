@@ -163,7 +163,7 @@ int main(int argc, char* argv[])
 
     if (!serviceName) {
         qCritical("Failed to find yeTTY on %s", qUtf8Printable(portName));
-        const auto list = serviceName.error();
+        const auto& list = serviceName.error();
         if (!list.empty()) {
             qCritical("yeTTY is running on: %s", qUtf8Printable(list.join(", ")));
         }
