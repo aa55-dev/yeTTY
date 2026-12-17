@@ -95,6 +95,11 @@ MainWindow::MainWindow(const std::optional<std::tuple<SourceType, QString, int>>
     ui->setupUi(this);
 
     editor = KTextEditor::Editor::instance();
+
+    if (!editor) {
+        throw std::runtime_error("Failed to start text viewer");
+    }
+
     doc = editor->createDocument(this);
     doc->setHighlightingMode(HIGHLIGHT_MODE);
     doc->setReadWrite(false);
