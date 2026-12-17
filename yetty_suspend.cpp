@@ -63,6 +63,41 @@ static void printUsage()
     return {};
 }
 
+static int run(int argc, char* argv[], const QString& portName, QDBusInterface& dbusIface)
+{
+    if (stop(dbusIface, portName)) {
+        throw std::runtime_error("Failed to stop yetty");
+    }
+
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    const QString program = argv[2];
+    QStringList argList;
+    for (int i = 3; i < argc; i++) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+        argList << argv[i];
+    }
+
+    QProcess process;
+    process.setProcessChannelMode(QProcess::ForwardedChannels);
+    process.start(program, argList);
+
+    if (!process.waitForStarted(-1)) {
+        const auto msg = QStringLiteral("Failed to start: %1").arg(process.errorString()).toStdString();
+        throw std::runtime_error(msg);
+    }
+
+    if (!process.waitForFinished(-1)) {
+        const auto msg = QStringLiteral("Failed to wait: %1").arg(process.errorString()).toStdString();
+        throw std::runtime_error(msg);
+    }
+
+    if (process.exitStatus() != QProcess::NormalExit) {
+        throw std::runtime_error("Process crashed");
+    }
+
+    return process.exitCode();
+}
+
 int main(int argc, char* argv[])
 {
     const QCoreApplication app(argc, argv);
@@ -81,6 +116,7 @@ int main(int argc, char* argv[])
     if (portName.startsWith(QString::fromLatin1(DEV_PREFIX.data(), DEV_PREFIX.size()))) {
         portName.remove(0, DEV_PREFIX.size());
     }
+
     if (!portName.startsWith(QStringLiteral("tty"))) {
         printUsage();
         return -1;
@@ -108,23 +144,17 @@ int main(int argc, char* argv[])
         return -1;
     }
 
-    if (stop(dbusIface, portName)) {
+    int exitCode = -1;
+    try {
+        exitCode = run(argc, argv, portName, dbusIface);
+    } catch (std::runtime_error& e) {
+        qCritical() << "Failed to run program: " << e.what();
+    }
+
+    if (start(dbusIface, portName)) {
+        qCritical() << "Failed to restart yetty";
         return -1;
     }
 
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-    const QString program = argv[2];
-    QStringList argList;
-    for (int i = 3; i < argc; i++) {
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-        argList << argv[i];
-    }
-
-    QProcess process;
-    process.setProcessChannelMode(QProcess::ForwardedChannels);
-    process.start(program, argList);
-
-    process.waitForFinished();
-
-    return start(dbusIface, portName);
+    return exitCode;
 }
