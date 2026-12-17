@@ -8,10 +8,31 @@
 #include <QDebug>
 #include <QProcess>
 #include <QRegularExpression>
+#include <csignal>
+#include <cstdlib>
 
 static void printUsage()
 {
     puts("USAGE: yetty_suspend PORT_NAME PROGRAM PROGRAM_ARGS");
+}
+
+static volatile std::sig_atomic_t signalReceived = false;
+
+static void onSignal(int signal)
+{
+    (void)signal;
+    signalReceived = true;
+}
+
+static void installSignalHandlers()
+{
+    struct sigaction sa {};
+    sa.sa_handler = &onSignal;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_RESTART;
+    ::sigaction(SIGINT, &sa, nullptr);
+    ::sigaction(SIGTERM, &sa, nullptr);
+    ::sigaction(SIGHUP, &sa, nullptr);
 }
 
 [[nodiscard]] static int handleReply(const QDBusReply<QString>& reply)
@@ -101,6 +122,7 @@ static int run(int argc, char* argv[], const QString& portName, QDBusInterface& 
 int main(int argc, char* argv[])
 {
     const QCoreApplication app(argc, argv);
+    installSignalHandlers();
 
     if (argc < 3) {
         printUsage();
