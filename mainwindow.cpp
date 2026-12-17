@@ -457,6 +457,7 @@ void MainWindow::handleScrollToEnd()
 void MainWindow::handleAboutAction()
 {
     auto* dlg = new AboutDialog(this); // NOLINT(cppcoreguidelines-owning-memory)
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->show();
 }
 
