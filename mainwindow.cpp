@@ -986,15 +986,8 @@ void MainWindow::setInhibit(const bool enabled)
 
     sd_bus_message_unref(reply);
     sd_bus_unref(bus);
-
-    if (sd_bus_error_is_set(&error)) {
-        qWarning() << "systemd Inhibit failed" << error.message << error.name;
-        ::close(copy);
-        sd_bus_error_free(&error);
-        return;
-    }
-
     sd_bus_error_free(&error);
+
     inhibitFd = copy;
 }
 #endif
