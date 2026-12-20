@@ -17,6 +17,7 @@ static void printUsage()
     puts("USAGE: yetty_suspend PORT_NAME PROGRAM PROGRAM_ARGS");
 }
 
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 static volatile std::sig_atomic_t signalReceived = false;
 
 static void onSignal(int signal)
@@ -92,6 +93,7 @@ static void installSignalHandlers()
     return std::unexpected { activePorts };
 }
 
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,hicpp-avoid-c-arrays,modernize-avoid-c-arrays)
 static int run(int argc, char* argv[], const QString& portName, QDBusInterface& dbusIface)
 {
     if (stop(dbusIface, portName)) {

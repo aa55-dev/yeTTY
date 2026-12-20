@@ -16,13 +16,13 @@
 #include <QWidget>
 
 LongTermRunModeDialog::LongTermRunModeDialog(const bool enabledInit,
-    const int timeInMinutesInit,
+    const std::chrono::minutes timeInit,
     const int memoryInMiBInit,
     const QString& directoryPathInit,
     QWidget* parent)
     : QDialog(parent)
     , ui(new Ui::LongTermRunModeDialog)
-    , timeInMinutes(timeInMinutesInit > 0 ? timeInMinutesInit : 15)
+    , time(timeInit.count() > 0 ? timeInit : std::chrono::minutes(15))
     , memoryInMiB(memoryInMiBInit > 0 ? memoryInMiBInit : 8)
 {
     ui->setupUi(this);
@@ -35,7 +35,7 @@ LongTermRunModeDialog::LongTermRunModeDialog(const bool enabledInit,
     const auto directoryStr = directory.toLocalFile();
 
     ui->groupBox->setChecked(enabledInit);
-    ui->timeLineEdit->setText(QString::number(timeInMinutes));
+    ui->timeLineEdit->setText(QString::number(time.count()));
     ui->memoryLineEdit->setText(QString::number(memoryInMiB));
 
     // If we are running as a flatpak application `~/Documents` directory will not be readable.
@@ -66,9 +66,10 @@ LongTermRunModeDialog::~LongTermRunModeDialog()
     delete ui;
 }
 
-int LongTermRunModeDialog::getMinutes() const
+// NOLINTNEXTLINE(google-runtime-int)
+long LongTermRunModeDialog::getMinutes() const
 {
-    return timeInMinutes;
+    return time.count();
 }
 
 int LongTermRunModeDialog::getMemory() const
@@ -91,7 +92,7 @@ void LongTermRunModeDialog::onInputChanged()
     bool timeOk {};
     bool memoryOk {};
 
-    timeInMinutes = ui->timeLineEdit->text().toInt(&timeOk);
+    time = std::chrono::minutes(ui->timeLineEdit->text().toInt(&timeOk));
     memoryInMiB = ui->memoryLineEdit->text().toInt(&memoryOk);
     directory = QUrl::fromLocalFile(ui->directoryLineEdit->text());
 
@@ -103,7 +104,7 @@ void LongTermRunModeDialog::onInputChanged()
 
     ui->msgLabel->setText(QStringLiteral("yeTTY will save the serial data every %1 minutes or %2 MiB"
                                          " (whichever is earlier) and clear the contents from memory(and view)")
-            .arg(QString::number(timeInMinutes), QString::number(memoryInMiB)));
+            .arg(QString::number(time.count()), QString::number(memoryInMiB)));
 }
 
 void LongTermRunModeDialog::onToolButton()

@@ -146,7 +146,7 @@ private:
     bool longTermRunModeEnabled {};
     bool longTermRunModeErrMsgActive {};
     int longTermRunModeMaxMemory {};
-    int longTermRunModeMaxTime {};
+    std::chrono::minutes longTermRunModeMaxTime {};
     QString longTermRunModePath;
     qint64 longTermRunModeStartTime {};
     QTimer* longTermRunModeTimer {};

@@ -4,6 +4,7 @@
 #include <QDialog>
 #include <QUrl>
 #include <QWidget>
+#include <chrono>
 
 namespace Ui {
 class LongTermRunModeDialog;
@@ -14,17 +15,18 @@ class LongTermRunModeDialog : public QDialog {
 
 public:
     explicit LongTermRunModeDialog(const bool enabledInit,
-                                   const int timeInMinutesInit,
-                                   const int memoryInMiBInit,
-                                   const QString &directoryPathInit,
-                                   QWidget* parent = nullptr);
+        const std::chrono::minutes timeInit,
+        const int memoryInMiBInit,
+        const QString& directoryPathInit,
+        QWidget* parent = nullptr);
     LongTermRunModeDialog(const LongTermRunModeDialog&) = delete;
     LongTermRunModeDialog(LongTermRunModeDialog&&) = delete;
     LongTermRunModeDialog& operator=(const LongTermRunModeDialog&) = delete;
     LongTermRunModeDialog& operator=(LongTermRunModeDialog&&) = delete;
     ~LongTermRunModeDialog() override;
 
-    [[nodiscard]] int getMinutes() const;
+    // NOLINTNEXTLINE(google-runtime-int)
+    [[nodiscard]] long getMinutes() const;
     [[nodiscard]] int getMemory() const;
     [[nodiscard]] bool isEnabled() const;
     [[nodiscard]] QUrl getDirectory() const;
@@ -35,11 +37,11 @@ private slots:
 
 private:
     Ui::LongTermRunModeDialog* ui;
-    int timeInMinutes = 15;
+    std::chrono::minutes time = std::chrono::minutes(15);
     int memoryInMiB = 8;
     QUrl directory;
 
-    [[nodiscard]] static std::pair<bool, QString> isDirectoryWritable(const QString &directory);
+    [[nodiscard]] static std::pair<bool, QString> isDirectoryWritable(const QString& directory);
 
     // QDialog interface
 public slots:

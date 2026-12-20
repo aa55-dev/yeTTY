@@ -406,7 +406,8 @@ void MainWindow::handleError(const QSerialPort::SerialPortError error)
     statusBarText->setText(errMsg);
 
     if (!serialPortErrMsgShown) {
-        serialPortErrMsg = new KTextEditor::Message(errMsg, KTextEditor::Message::Error); // NOLINT(cppcoreguidelines-owning-memory)
+        // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+        serialPortErrMsg = new KTextEditor::Message(errMsg, KTextEditor::Message::Error);
         connect(serialPortErrMsg, &KTextEditor::Message::closed, this, [this](KTextEditor::Message*) { serialPortErrMsgActive = false; });
         doc->postMessage(serialPortErrMsg);
         serialPortErrMsgShown = serialPortErrMsgActive = true;
@@ -575,6 +576,7 @@ void MainWindow::handleRetryConnection()
 
                 QMessageBox::critical(this, QStringLiteral("Serial port info mismatch"), msg);
             } else {
+                // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
                 auto* msg = new KTextEditor::Message(QStringLiteral("Reconnected to port"), KTextEditor::Message::Positive);
                 msg->setAutoHide(2000);
                 doc->postMessage(msg);
@@ -599,12 +601,12 @@ void MainWindow::handleLongTermRunModeTimer()
 
     const auto timeSinceLastSave = elapsedTimer.elapsed() - longTermRunModeStartTime;
     bool shouldSave {};
-    if (timeSinceLastSave > (static_cast<qint64>(longTermRunModeMaxTime) * 60 * 1000)) {
+    if (timeSinceLastSave > (std::chrono::duration_cast<std::chrono::milliseconds>(longTermRunModeMaxTime)).count()) {
         shouldSave = true;
         qInfo() << "Time since last save: " << timeSinceLastSave;
     }
 
-    if (const auto textSize = doc->text().size(); textSize > (longTermRunModeMaxMemory * 1024 * 1024)) {
+    if (const auto textSize = doc->text().size(); textSize > (qint64 { longTermRunModeMaxMemory } * 1024 * 1024LL)) {
         shouldSave = true;
         qInfo() << "text size: " << textSize;
     }
@@ -734,7 +736,7 @@ void MainWindow::handleLongTermRunModeAction()
 
     if (longTermRunModeEnabled) {
         longTermRunModeTimer->start(5000);
-        longTermRunModeMaxTime = dlg.getMinutes();
+        longTermRunModeMaxTime = std::chrono::minutes(dlg.getMinutes());
         longTermRunModeMaxMemory = dlg.getMemory();
         longTermRunModeStartTime = elapsedTimer.elapsed();
         longTermRunModePath = dlg.getDirectory().toLocalFile();
@@ -773,6 +775,7 @@ void MainWindow::handleSocketNotifierActivated(QSocketDescriptor socket, QSocket
         stop();
         ui->startStopButton->setEnabled(false);
         const auto msg = QStringLiteral("stdin has closed");
+        // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
         doc->postMessage(new KTextEditor::Message(msg, KTextEditor::Message::Error));
         statusBarText->setText(msg);
         return;
