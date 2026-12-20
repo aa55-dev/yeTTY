@@ -15,6 +15,7 @@ PortSelectionDialog::PortSelectionDialog(QWidget* parent)
     , ui(new Ui::PortSelectionDialog)
 {
     ui->setupUi(this);
+    layout()->setSizeConstraint(QLayout::SetFixedSize);
 
     const QSettings settings;
     const auto previouslyUsedPortInfo = settings.value(SETTINGS_LAST_USED_PORT).toStringList();
@@ -79,20 +80,7 @@ void PortSelectionDialog::onRefreshButtonPressed()
 
     // When running as flatpak application, fields like description, manufacturer, PID, VID will be empty.
     // in such a case we will hide these empty labels.
-    if (!anyPortHasInfo) {
-        ui->descriptionLabel->setVisible(false);
-        ui->manufacturerLabel->setVisible(false);
-        ui->pidvidLabel->setVisible(false);
-        ui->serialLabel->setVisible(false);
-
-        ui->fixedTextPIDVIDLabel->setVisible(false);
-        ui->fixedTextManufacturerLabel->setVisible(false);
-        ui->fixedTextDescriptionLabel->setVisible(false);
-        ui->fixedTextSerialLabel->setVisible(false);
-
-        // Relayout
-        this->layout()->setSizeConstraint(QLayout::SetFixedSize);
-    }
+    ui->detailsWidget->setVisible(anyPortHasInfo);
 
     if (highlightIndex >= 0) {
         ui->portsComboBox->setCurrentIndex(highlightIndex);
