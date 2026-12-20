@@ -1066,7 +1066,7 @@ void MainWindow::writeCompressedFile(const QByteArray& contents)
     }
 
     const auto curDate = QDateTime::currentDateTime();
-    const auto filename = QString(QStringLiteral("%1/%2_%3_%4.txt.zst"))
+    const auto filename = QStringLiteral("%1/%2_%3_%4.txt.zst")
                               .arg(longTermRunModePath, portName,
                                   curDate.toString(QStringLiteral("yyyy-MM-dd-hh_mm-ss")),
                                   (QStringLiteral("%1").arg(fileCounter, 8, 10, QLatin1Char('0'))));
@@ -1075,7 +1075,7 @@ void MainWindow::writeCompressedFile(const QByteArray& contents)
 
     QFile file(filename);
     if (const auto result = file.open(QIODevice::WriteOnly | QIODevice::NewOnly); !result) {
-        const auto msg = QString(QStringLiteral("Failed to open: %1 %2")).arg(filename, file.errorString());
+        const auto msg = QStringLiteral("Failed to open: %1 %2").arg(filename, file.errorString());
         qCritical() << msg;
         throw std::runtime_error(msg.toStdString());
     }
