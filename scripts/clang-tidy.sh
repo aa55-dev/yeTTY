@@ -1,3 +1,4 @@
+#!/bin/bash
 set -euo pipefail
 
 DIR="build/clang-tidy/"

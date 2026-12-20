@@ -1,3 +1,4 @@
+#!/bin/bash
 set -euo pipefail
 
 export CLAZY_CHECKS='level2'

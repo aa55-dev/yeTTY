@@ -1,3 +1,4 @@
+#!/bin/bash
 set -euo pipefail
 
 for type in Debug Release
