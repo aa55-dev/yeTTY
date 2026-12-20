@@ -959,7 +959,7 @@ void MainWindow::setInhibit(const bool enabled)
         tr("Serial communication in progress").toUtf8().constData(), // Why
         "block"); // Mode
 
-    if (result <= 0) {
+    if (result < 0) {
         qWarning() << "Failed to make systemd bus call" << result;
         sd_bus_error_free(&error);
         sd_bus_unref(bus);
