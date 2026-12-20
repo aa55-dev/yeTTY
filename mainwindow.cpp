@@ -47,6 +47,7 @@
 #include <QMessageBox>
 #include <QProcess>
 #include <QPushButton>
+#include <QSaveFile>
 #include <QSerialPortInfo>
 #include <QSettings>
 #include <QSocketNotifier>
@@ -1073,8 +1074,12 @@ void MainWindow::writeCompressedFile(const QByteArray& contents)
 
     qInfo() << "Saving" << filename << contentsLen << "bytes";
 
-    QFile file(filename);
-    if (const auto result = file.open(QIODevice::WriteOnly | QIODevice::NewOnly); !result) {
+    if (QFile::exists(filename)) {
+        throw std::runtime_error("Not overwriting: " + filename.toStdString());
+    }
+
+    QSaveFile file(filename);
+    if (const auto result = file.open(QIODevice::WriteOnly); !result) {
         const auto msg = QStringLiteral("Failed to open: %1 %2").arg(filename, file.errorString());
         qCritical() << msg;
         throw std::runtime_error(msg.toStdString());
@@ -1103,14 +1108,23 @@ void MainWindow::writeCompressedFile(const QByteArray& contents)
         const auto remaining = ZSTD_compressStream2(zstdCtx, &out, &input, ZSTD_e_end);
         validateZstdResult(remaining);
 
-        file.write(zstdOutBuffer.data(), static_cast<qint64>(out.pos));
+        const auto toWrite = static_cast<qint64>(out.pos);
+        const auto written = file.write(zstdOutBuffer.data(), toWrite);
+        if (written != toWrite) {
+            throw std::runtime_error("Failed to write file: " + file.errorString().toStdString());
+        }
 
         finished = (remaining == 0);
     }
 
-    file.flush();
-    fsync(file.handle());
-    file.close();
+    if (file.error() != QFileDevice::NoError) {
+        throw std::runtime_error("File error: " + file.errorString().toStdString());
+    }
+
+    if (!file.commit()) {
+        throw std::runtime_error("Failed to commit file: " + file.errorString().toStdString());
+    }
+
     fileCounter++;
 }
 
