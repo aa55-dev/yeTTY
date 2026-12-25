@@ -92,14 +92,21 @@ void LongTermRunModeDialog::onInputChanged()
     bool timeOk {};
     bool memoryOk {};
 
-    time = std::chrono::minutes(ui->timeLineEdit->text().toInt(&timeOk));
-    memoryInMiB = ui->memoryLineEdit->text().toInt(&memoryOk);
-    directory = QUrl::fromLocalFile(ui->directoryLineEdit->text());
+    const auto tmpTime = std::chrono::minutes(ui->timeLineEdit->text().toInt(&timeOk));
+    const auto tmpMemoryInMiB = ui->memoryLineEdit->text().toInt(&memoryOk);
+    const auto tmpDirectory = QUrl::fromLocalFile(ui->directoryLineEdit->text());
 
-    if (!timeOk || !memoryOk || ui->directoryLineEdit->text().isEmpty()) {
+    if (!timeOk || !memoryOk || ui->directoryLineEdit->text().isEmpty()
+        || !ui->timeLineEdit->hasAcceptableInput()
+        || !ui->memoryLineEdit->hasAcceptableInput()) {
         ui->buttonBox->button(QDialogButtonBox::StandardButton::Ok)->setEnabled(false);
         return;
     }
+
+    time = tmpTime;
+    memoryInMiB = tmpMemoryInMiB;
+    directory = tmpDirectory;
+
     ui->buttonBox->button(QDialogButtonBox::StandardButton::Ok)->setEnabled(true);
 
     ui->msgLabel->setText(QStringLiteral("yeTTY will save the serial data every %1 minutes or %2 MiB"
