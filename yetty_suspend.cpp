@@ -11,6 +11,7 @@
 #include <csignal>
 #include <cstdlib>
 #include <expected>
+#include <format>
 
 static void printUsage()
 {
@@ -22,8 +23,7 @@ static volatile std::sig_atomic_t signalReceived = false;
 
 static void onSignal(int signal)
 {
-    (void)signal;
-    signalReceived = true;
+    signalReceived = signal;
 }
 
 static void installSignalHandlers()
@@ -117,12 +117,23 @@ static int run(int argc, char* argv[], const QString& portName, QDBusInterface& 
         throw std::runtime_error(msg);
     }
 
-    if (!process.waitForFinished(-1)) {
-        const auto msg = QStringLiteral("Failed to wait: %1").arg(process.errorString()).toStdString();
-        throw std::runtime_error(msg);
+    while (!process.waitForFinished(1000)) {
+        if (signalReceived) {
+            process.terminate();
+            if (!process.waitForFinished(1000)) {
+                qWarning() << "Failed to stop process, attempting to kill";
+                process.kill();
+                process.waitForFinished(-1);
+            }
+            break;
+        }
     }
 
     if (process.exitStatus() != QProcess::NormalExit) {
+        if (signalReceived) {
+            const auto copy = signalReceived;
+            throw std::runtime_error(std::format("Received signal {}", copy));
+        }
         throw std::runtime_error("Process crashed");
     }
 
