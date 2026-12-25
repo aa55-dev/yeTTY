@@ -421,9 +421,8 @@ void MainWindow::onErrorOccurred(const QSerialPort::SerialPortError error)
     if (!serialPortErrMsgShown) {
         // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
         serialPortErrMsg = new KTextEditor::Message(errMsg, KTextEditor::Message::Error);
-        connect(serialPortErrMsg, &KTextEditor::Message::closed, this, [this](KTextEditor::Message*) { serialPortErrMsgActive = false; });
         doc->postMessage(serialPortErrMsg);
-        serialPortErrMsgShown = serialPortErrMsgActive = true;
+        serialPortErrMsgShown = true;
     }
 
     setProgramState(ProgramState::Stopped);
@@ -550,12 +549,11 @@ void MainWindow::stopAutoRetryTimer(const bool deleteMsg)
     ui->autoRetryCancelButton->setVisible(false);
     ui->autoRetryTextLabel->setVisible(false);
     autoRetryTimer->stop();
-    if (serialPortErrMsgActive) {
-        serialPortErrMsgActive = false;
-        if (serialPortErrMsg && deleteMsg) {
-            serialPortErrMsg->deleteLater();
-        }
+
+    if (serialPortErrMsg && deleteMsg) {
+        serialPortErrMsg->deleteLater();
     }
+
     serialPortErrMsgShown = false;
     autoRetryCounter = 0;
 }
