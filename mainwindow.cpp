@@ -861,6 +861,7 @@ void MainWindow::connectToSerialDevice(const QString& port, const int baud, cons
     portOpenInProgress = true;
     const auto opened = serialPort->open(QIODevice::ReadOnly);
     const auto openError = errno;
+    const auto openErrTxt = openError == 0 ? serialPort->errorString().toStdString() : getErrorStr(openError);
     portOpenInProgress = false;
 
     if (opened) {
@@ -876,15 +877,15 @@ void MainWindow::connectToSerialDevice(const QString& port, const int baud, cons
         return;
     }
     openErrHandlingPending = true;
-    QTimer::singleShot(0, this, [this, attemptId, port, baud, openError]() {
+    QTimer::singleShot(0, this, [this, attemptId, port, baud, openError, openErrTxt]() {
         if (attemptId != connectEpoch) {
             return;
         }
-        handleOpenError(port, baud, openError, attemptId);
+        handleOpenError(port, baud, openError, attemptId, openErrTxt);
     });
 }
 
-void MainWindow::handleOpenError(const QString& port, const int baud, const int openErr, const uint32_t attemptId)
+void MainWindow::handleOpenError(const QString& port, const int baud, const int openErr, const uint32_t attemptId, const std::string openErrTxt)
 {
     bool retryNow {};
 
@@ -897,7 +898,7 @@ void MainWindow::handleOpenError(const QString& port, const int baud, const int 
     } else {
         // Handle unknown error
         static constexpr const char* ERR_MSG = "Failed to open serial port";
-        QMessageBox::warning(this, ERR_MSG, ERR_MSG % QStringLiteral(" %1: ").arg(port) % QString::fromStdString(getErrorStr(openErr)));
+        QMessageBox::warning(this, ERR_MSG, ERR_MSG % QStringLiteral(" %1: ").arg(port) % QString::fromStdString(openErrTxt));
     }
 
     if (attemptId != connectEpoch) {
@@ -905,7 +906,7 @@ void MainWindow::handleOpenError(const QString& port, const int baud, const int 
     }
 
     setProgramState(ProgramState::Stopped);
-    statusBarText->setText(QStringLiteral("Failed to open %1: %2").arg(port, QString::fromStdString(getErrorStr(openErr))));
+    statusBarText->setText(QStringLiteral("Failed to open %1: %2").arg(port, QString::fromStdString(openErrTxt)));
 
     if (retryNow) {
         QTimer::singleShot(0, this, [this, port, baud, attemptId]() {

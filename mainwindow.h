@@ -112,7 +112,7 @@ private:
     void connectToStdin();
     void connectToSerialDevice(const QString& port, const int baud, const bool isAutoRetry);
     void handleOpenError(const QString& port, const int baud, const int openErr,
-        const uint32_t attemptId);
+        const uint32_t attemptId, const std::string openErrTxt);
 
     bool portOpenInProgress {};
     bool openErrHandlingPending {};
