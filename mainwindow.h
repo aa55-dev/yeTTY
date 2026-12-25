@@ -72,7 +72,7 @@ public slots:
 private slots:
     void handleNewData(QByteArray newData);
     void handleReadyRead();
-    void handleError(const QSerialPort::SerialPortError error);
+    void onErrorOccurred(const QSerialPort::SerialPortError error);
 
     void handleSaveAction();
     void handleClearAction(const bool force = false);
@@ -111,6 +111,12 @@ private:
 
     void connectToStdin();
     void connectToSerialDevice(const QString& port, const int baud, const bool isAutoRetry);
+    void handleOpenError(const QString& port, const int baud, const int openErr,
+        const uint32_t attemptId);
+
+    bool portOpenInProgress {};
+    bool openErrHandlingPending {};
+    uint32_t connectEpoch {};
 
     // Qt is unable to detect disconnection, we need to use inotify to monitor the serial port file path.
     QFileSystemWatcher* fsWatcher;
@@ -175,6 +181,7 @@ private:
 
     void executeTriggerAction();
     void audioAlert();
+    [[nodiscard]] static std::string getErrorStr(const int errorCode);
     [[nodiscard]] static std::string getErrorStr();
     void writeCompressedFile(const QByteArray& contents);
     static void validateZstdResult(const size_t result, const std::experimental::source_location& srcLoc = std::experimental::source_location::current());

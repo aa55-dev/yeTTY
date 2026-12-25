@@ -171,7 +171,7 @@ MainWindow::MainWindow(const std::optional<std::tuple<SourceType, QString, int>>
     connect(ui->startStopButton, &QPushButton::pressed, this, &MainWindow::handleStartStopButton);
 
     connect(serialPort, &QSerialPort::readyRead, this, &MainWindow::handleReadyRead);
-    connect(serialPort, &QSerialPort::errorOccurred, this, &MainWindow::handleError);
+    connect(serialPort, &QSerialPort::errorOccurred, this, &MainWindow::onErrorOccurred);
 
     connect(autoRetryTimer, &QTimer::timeout, this, &MainWindow::handleRetryConnection);
     connect(statusBarTimer, &QTimer::timeout, this, &MainWindow::handleStatusBarTimer);
@@ -260,6 +260,11 @@ void MainWindow::control(const QString& port, const QString& action, QString& ou
     }
 
     if (action == DBUS_START) {
+        if (openErrHandlingPending || portOpenInProgress) {
+            out = QStringLiteral("Connection attempt/error handling already in progress");
+            qWarning() << out;
+            return;
+        }
         if (!serialPort->isOpen()) {
             start();
         }
@@ -385,9 +390,16 @@ void MainWindow::handleReadyRead()
     handleNewData(serialPort->readAll());
 }
 
-void MainWindow::handleError(const QSerialPort::SerialPortError error)
+void MainWindow::onErrorOccurred(const QSerialPort::SerialPortError error)
 {
     if (error == QSerialPort::SerialPortError::NoError) {
+        return;
+    }
+
+    // QSerialPort::open() call inside connectToSerialDevice() will emit errorOccurred on open error.
+    // That error should be handled by connectToSerialDevice() and should be skipped by this slot, or
+    // else it will lead to reentrancy bugs.
+    if (portOpenInProgress || openErrHandlingPending) {
         return;
     }
 
@@ -551,6 +563,12 @@ void MainWindow::stopAutoRetryTimer(const bool deleteMsg)
 void MainWindow::handleRetryConnection()
 {
     Q_ASSERT(srcType == SourceType::Serial);
+
+    // Prevent reentrancy bugs
+    if (portOpenInProgress || openErrHandlingPending) {
+        return;
+    }
+
     if (!ui->autoRetryTextLabel->isVisible()) {
         ui->autoRetryTextLabel->setVisible(true);
         ui->autoRetryCancelButton->setVisible(true);
@@ -648,7 +666,7 @@ void MainWindow::handleFileWatchEvent(const QString& path)
 {
     if (!QFile::exists(path) && serialPort->isOpen()) {
         Q_ASSERT(path == getSerialPortPath());
-        handleError(QSerialPort::SerialPortError::ResourceError);
+        onErrorOccurred(QSerialPort::SerialPortError::ResourceError);
     }
 }
 
@@ -706,6 +724,9 @@ void MainWindow::start()
 
 void MainWindow::stop()
 {
+    connectEpoch++;
+    openErrHandlingPending = false;
+
     switch (srcType) {
     case SourceType::Serial:
         closeSerialPort();
@@ -804,6 +825,14 @@ void MainWindow::connectToStdin()
 void MainWindow::connectToSerialDevice(const QString& port, const int baud, const bool isAutoRetry)
 {
     Q_ASSERT(srcType == SourceType::Serial);
+
+    const auto attemptId = ++connectEpoch;
+
+    if (!isAutoRetry) {
+        stopAutoRetryTimer();
+        openErrHandlingPending = false;
+    }
+
     serialPort->setPortName(port);
     serialPort->setBaudRate(baud);
 
@@ -829,32 +858,69 @@ void MainWindow::connectToSerialDevice(const QString& port, const int baud, cons
     description = tmpDescription;
     serialNumber = tmpSerialNumber;
 
-    if (serialPort->open(QIODevice::ReadOnly)) {
+    portOpenInProgress = true;
+    const auto opened = serialPort->open(QIODevice::ReadOnly);
+    const auto openError = errno;
+    portOpenInProgress = false;
+
+    if (opened) {
         ui->startStopButton->setEnabled(true);
         setProgramState(ProgramState::Started);
+        openErrHandlingPending = false;
         return;
     }
 
-    if (errno == EACCES) {
+    ui->startStopButton->setEnabled(false);
+
+    if (isAutoRetry) {
+        return;
+    }
+    openErrHandlingPending = true;
+    QTimer::singleShot(0, this, [this, attemptId, port, baud, openError]() {
+        if (attemptId != connectEpoch) {
+            return;
+        }
+        handleOpenError(port, baud, openError, attemptId);
+    });
+}
+
+void MainWindow::handleOpenError(const QString& port, const int baud, const int openErr, const uint32_t attemptId)
+{
+    bool retryNow {};
+
+    if (openErr == EACCES) {
         // Handle permission errors
         handlePortAccessError(port);
-    } else if (errno == EBUSY) {
+    } else if (openErr == EBUSY) {
         // Handle port already in use by another process
-        if (!isAutoRetry) {
-            const auto result = handlePortBusy(port);
-            if (result) {
-                QTimer::singleShot(0, Qt::PreciseTimer, this,
-                    [this, port, baud, isAutoRetry]() { connectToSerialDevice(port, baud, isAutoRetry); });
-            }
-        }
+        retryNow = handlePortBusy(port);
     } else {
         // Handle unknown error
-        if (!isAutoRetry) {
-            static constexpr const char* ERR_MSG = "Failed to open serial port";
-            QMessageBox::warning(this, ERR_MSG, ERR_MSG % QStringLiteral(" %1: ").arg(port) % QString::fromStdString(getErrorStr()));
-        }
+        static constexpr const char* ERR_MSG = "Failed to open serial port";
+        QMessageBox::warning(this, ERR_MSG, ERR_MSG % QStringLiteral(" %1: ").arg(port) % QString::fromStdString(getErrorStr(openErr)));
     }
-    ui->startStopButton->setEnabled(false);
+
+    if (attemptId != connectEpoch) {
+        return;
+    }
+
+    setProgramState(ProgramState::Stopped);
+    statusBarText->setText(QStringLiteral("Failed to open %1: %2").arg(port, QString::fromStdString(getErrorStr(openErr))));
+
+    if (retryNow) {
+        QTimer::singleShot(0, this, [this, port, baud, attemptId]() {
+            if (attemptId != connectEpoch) {
+                return;
+            }
+            connectToSerialDevice(port, baud, false);
+        });
+        return;
+    }
+
+    openErrHandlingPending = false;
+    if (!serialPort->isOpen() && !autoRetryTimer->isActive()) {
+        autoRetryTimer->start(1000);
+    }
 }
 
 std::tuple<QString, QString> MainWindow::findProcessUsingPort(const QString& portName)
@@ -1026,12 +1092,16 @@ void MainWindow::audioAlert()
     }
 }
 
-std::string MainWindow::getErrorStr()
+std::string MainWindow::getErrorStr(const int errorCode)
 {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init,hicpp-member-init)
     std::array<char, 128> buffer;
-    const auto* errStr = strerror_r(errno, buffer.data(), buffer.size());
+    const auto* errStr = strerror_r(errorCode, buffer.data(), buffer.size());
     return errStr ? errStr : "";
+}
+std::string MainWindow::getErrorStr()
+{
+    return getErrorStr(errno);
 }
 
 void MainWindow::writeCompressedFile(const QByteArray& contents)
