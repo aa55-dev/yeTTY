@@ -216,7 +216,7 @@ MainWindow::~MainWindow()
         const auto baud = QString::number(serialPort->baudRate());
         Q_ASSERT(!baud.isEmpty());
         settings.setValue(SETTINGS_LAST_USED_PORT, QStringList { serialPort->portName(), baud });
-        sync();
+        settings.sync();
     }
 
     bool bufferSizeUpdateRequired = false;
@@ -234,7 +234,7 @@ MainWindow::~MainWindow()
 
     if (bufferSizeUpdateRequired) {
         settings.setValue(SETTINGS_BUFFER_SIZE, QVariant { txtBufferSize });
-        sync();
+        settings.sync();
     }
 
     delete ui;
