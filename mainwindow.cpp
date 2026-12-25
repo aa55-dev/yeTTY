@@ -826,7 +826,7 @@ void MainWindow::connectToSerialDevice(const QString& port, const int baud, cons
 {
     Q_ASSERT(srcType == SourceType::Serial);
 
-    const auto attemptId = ++connectEpoch;
+    const auto epoch = ++connectEpoch;
 
     if (!isAutoRetry) {
         stopAutoRetryTimer();
@@ -877,15 +877,15 @@ void MainWindow::connectToSerialDevice(const QString& port, const int baud, cons
         return;
     }
     openErrHandlingPending = true;
-    QTimer::singleShot(0, this, [this, attemptId, port, baud, openError, openErrTxt]() {
-        if (attemptId != connectEpoch) {
+    QTimer::singleShot(0, this, [this, epoch, port, baud, openError, openErrTxt]() {
+        if (epoch != connectEpoch) {
             return;
         }
-        handleOpenError(port, baud, openError, attemptId, openErrTxt);
+        handleOpenError(port, baud, openError, epoch, openErrTxt);
     });
 }
 
-void MainWindow::handleOpenError(const QString& port, const int baud, const int openErr, const uint32_t attemptId, const std::string openErrTxt)
+void MainWindow::handleOpenError(const QString& port, const int baud, const int openErr, const uint32_t epoch, const std::string openErrTxt)
 {
     bool retryNow {};
 
@@ -901,7 +901,7 @@ void MainWindow::handleOpenError(const QString& port, const int baud, const int 
         QMessageBox::warning(this, ERR_MSG, ERR_MSG % QStringLiteral(" %1: ").arg(port) % QString::fromStdString(openErrTxt));
     }
 
-    if (attemptId != connectEpoch) {
+    if (epoch != connectEpoch) {
         return;
     }
 
@@ -909,8 +909,8 @@ void MainWindow::handleOpenError(const QString& port, const int baud, const int 
     statusBarText->setText(QStringLiteral("Failed to open %1: %2").arg(port, QString::fromStdString(openErrTxt)));
 
     if (retryNow) {
-        QTimer::singleShot(0, this, [this, port, baud, attemptId]() {
-            if (attemptId != connectEpoch) {
+        QTimer::singleShot(0, this, [this, port, baud, epoch]() {
+            if (epoch != connectEpoch) {
                 return;
             }
             connectToSerialDevice(port, baud, false);
