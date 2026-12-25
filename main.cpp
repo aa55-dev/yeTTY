@@ -77,12 +77,13 @@ int main(int argc, char* argv[])
         portLocation = argv[1]; // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
         try {
             baud = std::stoi(argv[2]); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-            if (baud <= 0) {
-                qCritical("Invalid baud: %d", baud);
-                printUsageAndExit();
-            }
         } catch (std::exception& e) {
             qCritical() << "Failed to parse baud: " << e.what();
+        }
+
+        if (baud <= 0) {
+            qCritical("Invalid baud: %d", baud);
+            printUsageAndExit();
         }
 
         if (portLocation.isEmpty()) {
